@@ -16,13 +16,36 @@ jobs:
       - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: 8.7
+
+      - name: Find project (unzip if repo has a zip)
+        run: |
+          find_settings() { find "$1" -maxdepth 4 \( -name settings.gradle.kts -o -name settings.gradle \) -not -path "*/.git/*" | head -1; }
+          S=$(find_settings .)
+          if [ -z "$S" ]; then
+            echo "settings.gradle not found, looking for zip files..."
+            mkdir -p "$RUNNER_TEMP/proj"
+            for z in $(find . -maxdepth 3 -name "*.zip" -not -path "*/.git/*"); do
+              echo "Unzipping $z"
+              unzip -q -o "$z" -d "$RUNNER_TEMP/proj"
+            done
+            S=$(find_settings "$RUNNER_TEMP/proj")
+          fi
+          if [ -z "$S" ]; then
+            echo "::error::No Gradle project found in repo. Upload settings.gradle.kts, build.gradle.kts and app/ folder."
+            echo "Repo files:"; find . -maxdepth 3 -not -path "./.git/*" | head -50
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$S")" >> "$GITHUB_ENV"
+          echo "Project dir: $(dirname "$S")"
+
       - name: Build signed release APK
         run: |
-          S=$(find . -maxdepth 3 \( -name settings.gradle.kts -o -name settings.gradle \) | head -1)
-          echo "Project dir: $(dirname "$S")"
-          cd "$(dirname "$S")"
+          cd "$PROJECT_DIR"
           gradle assembleRelease --stacktrace
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp app/build/outputs/apk/release/*.apk "$GITHUB_WORKSPACE/out/"
+
       - uses: actions/upload-artifact@v4
         with:
           name: PurpleTeam-release
-          path: '**/build/outputs/apk/release/*.apk'
+          path: out/*.apk
