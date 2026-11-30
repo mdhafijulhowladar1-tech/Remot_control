@@ -17,8 +17,12 @@ jobs:
         with:
           gradle-version: 8.7
       - name: Build signed release APK
-        run: gradle assembleRelease --stacktrace
+        run: |
+          S=$(find . -maxdepth 3 \( -name settings.gradle.kts -o -name settings.gradle \) | head -1)
+          echo "Project dir: $(dirname "$S")"
+          cd "$(dirname "$S")"
+          gradle assembleRelease --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: PurpleTeam-release
-          path: app/build/outputs/apk/release/*.apk
+          path: '**/build/outputs/apk/release/*.apk'
